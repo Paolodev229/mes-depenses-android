@@ -1,0 +1,40 @@
+name: Construire l'APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extraire le projet
+        run: unzip -o project.zip -d build-src
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+      - name: Compiler
+        working-directory: build-src
+        run: gradle :app:assembleRelease --no-daemon
+      - name: Renommer
+        run: cp build-src/app/build/outputs/apk/release/app-release.apk MesDepenses.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MesDepenses-apk
+          path: MesDepenses.apk
+      - name: Publier dans la release latest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete latest --yes --cleanup-tag || true
+          gh release create latest MesDepenses.apk --title "Mes dépenses (build ${{ github.run_number }})" --notes "APK à installer sur Android."
