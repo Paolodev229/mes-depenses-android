@@ -12,10 +12,10 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Extraire le projet
         run: unzip -o project.zip -d build-src
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "17"
@@ -26,7 +26,10 @@ jobs:
           gradle-version: "8.7"
       - name: Compiler
         working-directory: build-src
-        run: gradle :app:assembleRelease --no-daemon
+        run: |
+          set -o pipefail
+          gradle :app:assembleRelease --no-daemon --stacktrace 2>&1 | tee build.log || {
+            grep -A 25 -E "What went wrong|error:|FAILURE" build.log | head -60 | tr '\n' '|' | sed 's/^/::error::/'; echo; exit 1; }
       - name: Renommer
         run: cp build-src/app/build/outputs/apk/release/app-release.apk MesDepenses.apk
       - uses: actions/upload-artifact@v4
